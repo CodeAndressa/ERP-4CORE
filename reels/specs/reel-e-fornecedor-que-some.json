@@ -1,0 +1,21 @@
+{
+ "clipes": [
+  "v06",
+  "v08",
+  "v07"
+ ],
+ "gancho": "Seu fornecedor de ponto sumiu depois da venda?",
+ "cartao": {
+  "headline": "Suporte que atende quando você precisa",
+  "bullets": [
+   "Suporte proativo",
+   "Integração completa",
+   "Conformidade real"
+  ],
+  "cta": "Envie para quem fecha o ponto"
+ },
+ "gancho_ate": 2.6,
+ "corrigir": {
+  "gente": "diante"
+ }
+}

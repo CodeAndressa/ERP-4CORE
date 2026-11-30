@@ -1,0 +1,14 @@
+{
+ "sem_legenda": true,
+ "gancho_ate": 99,
+ "volume_musica": 0.22,
+ "clipes": [
+  "v17:13-27"
+ ],
+ "gancho": "O mais moderno é o REP-P",
+ "cartao": {
+  "headline": "REP-P com reconhecimento facial",
+  "label": "Portaria 671",
+  "cta": "Peça uma demonstração"
+ }
+}

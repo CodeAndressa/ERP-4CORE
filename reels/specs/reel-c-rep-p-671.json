@@ -1,0 +1,19 @@
+{
+ "clipes": [
+  "v17",
+  "v18",
+  "v19:0-13"
+ ],
+ "gancho": "REP-A, REP-P ou REP-C?",
+ "cartao": {
+  "headline": "Seu ponto está dentro da Portaria 671?",
+  "label": "Portaria 671",
+  "bullets": [
+   "REP-P com reconhecimento facial",
+   "Integrado à folha",
+   "Conformidade técnica e jurídica"
+  ],
+  "cta": "Envie para quem fecha o ponto"
+ },
+ "gancho_ate": 2.6
+}

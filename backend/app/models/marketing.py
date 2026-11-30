@@ -27,6 +27,8 @@ class MarketingContent(Base):
     approved_at = Column(DateTime(timezone=True), nullable=True)
     published_at = Column(DateTime(timezone=True), nullable=True)
     art_path = Column(String(500), nullable=False, default="")
+    # Carrossel: os cartões depois do primeiro, como lista JSON de caminhos.
+    extra_art_paths = Column(Text, nullable=False, default="")
     meta_container_id = Column(String(180), nullable=False, default="")
     instagram_media_id = Column(String(180), nullable=False, default="")
     facebook_post_id = Column(String(180), nullable=False, default="")

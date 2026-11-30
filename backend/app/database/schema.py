@@ -59,6 +59,8 @@ MARKETING_CONTENT_COLUMNS = {
     'layout': "VARCHAR(20) NOT NULL DEFAULT 'feed'",
     'headline': "VARCHAR(200) NOT NULL DEFAULT ''",
     'revision_notes': "TEXT NOT NULL DEFAULT ''",
+    # Carrossel, desde 30/11/2026: cartões além do primeiro, em JSON.
+    'extra_art_paths': "TEXT NOT NULL DEFAULT ''",
 }
 
 # Mesmo caso: external_scheduled_posts já existia em produção sem layout. Os

@@ -57,7 +57,7 @@ async def _ensure_bucket(client: httpx.AsyncClient) -> None:
 
 
 async def store_generated_art(content: bytes, content_type: str = "image/png") -> str:
-    extension = ".jpg" if content_type == "image/jpeg" else ".webp" if content_type == "image/webp" else ".png"
+    extension = {"image/jpeg": ".jpg", "image/webp": ".webp", "video/mp4": ".mp4"}.get(content_type, ".png")
     object_path = f"generated/{uuid4().hex}{extension}"
     if _configured():
         async with httpx.AsyncClient(timeout=40.0) as client:
@@ -95,7 +95,7 @@ async def art_response(art_path: str):
     path = Path(art_path)
     if not path.exists():
         raise HTTPException(404, "Arte não encontrada.")
-    return FileResponse(path)
+    return FileResponse(path, media_type="video/mp4" if path.suffix.lower() == ".mp4" else None)
 
 
 async def read_art_bytes(art_path: str) -> tuple[bytes, str]:
@@ -117,7 +117,7 @@ async def read_art_bytes(art_path: str) -> tuple[bytes, str]:
     if not path.exists():
         raise HTTPException(404, "Arte não encontrada.")
     extension = path.suffix.lower()
-    content_type = "image/jpeg" if extension in {".jpg", ".jpeg"} else "image/webp" if extension == ".webp" else "image/png"
+    content_type = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4"}.get(extension, "image/png")
     return path.read_bytes(), content_type
 
 

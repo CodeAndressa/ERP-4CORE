@@ -47,3 +47,10 @@ backend/uploads/
 # Contratos e propostas de cliente: documento de negocio, nao versionar.
 contratos/
 artes-teste/
+# Reels: brutos e prontos são vídeo pesado; do trabalho só vão scripts, roteiros e transcrições
+reels/brutos/
+reels/prontos/
+reels/trabalho/tmp/
+reels/trabalho/frames*/
+reels/trabalho/*.jpg
+reels/trilhas/

@@ -1,0 +1,18 @@
+{
+ "clipes": [
+  "v21",
+  "v22:0-17",
+  "v23:16-30"
+ ],
+ "gancho": "Empresário ou conferente de ponto?",
+ "cartao": {
+  "headline": "Seu tempo vale mais que a planilha",
+  "bullets": [
+   "Jornada apurada sozinha",
+   "Espelho pronto no fechamento",
+   "Suporte humano de verdade"
+  ],
+  "cta": "Envie para quem fecha o ponto"
+ },
+ "gancho_ate": 2.6
+}

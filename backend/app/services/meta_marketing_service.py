@@ -476,9 +476,13 @@ class MetaMarketingService:
         token: str,
         container_id: str,
         o_que: str,
+        tentativas: int = 10,
     ) -> None:
-        """Espera o conteiner terminar de processar do lado da Meta."""
-        for _ in range(10):
+        """Espera o conteiner terminar de processar do lado da Meta.
+
+        Vídeo demora bem mais que imagem: a Meta baixa, transcodifica e só então
+        marca FINISHED, por isso quem publica vídeo pede mais tentativas."""
+        for _ in range(tentativas):
             status = await client.get(
                 f"{self.base_url}/{container_id}",
                 params={"access_token": token, "fields": "status_code,status"},
@@ -552,14 +556,18 @@ class MetaMarketingService:
             media_id = await self._publish_container(client, ig_id, token, container_id, "a publicação")
         return {"container_id": container_id, "media_id": media_id}
 
-    async def publish_instagram_story(self, image_url: str) -> dict[str, str]:
-        """Publica um Story — a API da Meta nao aceita legenda para media_type=STORIES."""
+    async def publish_instagram_story(self, media_url: str, video: bool = False) -> dict[str, str]:
+        """Publica um Story de imagem ou de vídeo. A API não aceita legenda em STORIES.
+
+        O story em vídeo entrou em 30/11/2026: a Andressa quer a equipe falando no
+        story, e não foto parada. A Meta aceita mp4 H.264 de até 60 s em 9:16."""
         ig_id = await self.get_instagram_account_id()
         _, token = await self._page_token_async(None, None)
-        async with httpx.AsyncClient(timeout=90.0) as client:
+        campo = "video_url" if video else "image_url"
+        async with httpx.AsyncClient(timeout=120.0) as client:
             created = await client.post(
                 f"{self.base_url}/{ig_id}/media",
-                data={"access_token": token, "image_url": image_url, "media_type": "STORIES"},
+                data={"access_token": token, campo: media_url, "media_type": "STORIES"},
             )
             if created.status_code >= 400:
                 raise HTTPException(created.status_code, f"Meta recusou o story: {created.text[:300]}")
@@ -567,9 +575,56 @@ class MetaMarketingService:
             if not container_id:
                 raise HTTPException(502, "A Meta não retornou o contêiner do story.")
 
-            await self._await_container(client, token, container_id, "do story")
+            await self._await_container(client, token, container_id, "do story", 30 if video else 10)
             media_id = await self._publish_container(client, ig_id, token, container_id, "o story")
         return {"container_id": container_id, "media_id": media_id}
+
+    # Vídeo e carrossel (30/11/2026). Vídeo leva mais tempo na Meta do que a
+    # função da Vercel aguenta esperar, então o envio é em duas etapas: cria o
+    # contêiner e devolve; quem chama guarda o id e volta na próxima rodada do
+    # cron para ver se ficou pronto.
+
+    async def create_container(self, data: dict[str, str], o_que: str) -> str:
+        ig_id = await self.get_instagram_account_id()
+        _, token = await self._page_token_async(None, None)
+        async with httpx.AsyncClient(timeout=90.0) as client:
+            created = await client.post(f"{self.base_url}/{ig_id}/media", data={"access_token": token, **data})
+        if created.status_code >= 400:
+            raise HTTPException(created.status_code, f"Meta recusou {o_que}: {created.text[:300]}")
+        container_id = str(created.json().get("id", ""))
+        if not container_id:
+            raise HTTPException(502, f"A Meta não retornou o contêiner de {o_que}.")
+        return container_id
+
+    async def container_ready(self, container_id: str, o_que: str, tentativas: int = 12) -> bool:
+        """True quando a Meta terminou; False se ainda está processando."""
+        _, token = await self._page_token_async(None, None)
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            try:
+                await self._await_container(client, token, container_id, o_que, tentativas)
+            except HTTPException as exc:
+                if exc.status_code == 504:
+                    return False
+                raise
+        return True
+
+    async def publish_ready(self, container_id: str, o_que: str) -> str:
+        ig_id = await self.get_instagram_account_id()
+        _, token = await self._page_token_async(None, None)
+        async with httpx.AsyncClient(timeout=90.0) as client:
+            return await self._publish_container(client, ig_id, token, container_id, o_que)
+
+    async def create_carousel_container(self, image_urls: list[str], caption: str) -> str:
+        """Cria os cartões como itens e o contêiner do carrossel que os junta."""
+        filhos = []
+        for url in image_urls:
+            cid = await self.create_container({"image_url": url, "is_carousel_item": "true"}, "o cartão do carrossel")
+            if not await self.container_ready(cid, "do cartão", 10):
+                raise HTTPException(504, "A Meta demorou para processar um cartão do carrossel.")
+            filhos.append(cid)
+        return await self.create_container(
+            {"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": caption}, "o carrossel"
+        )
 
     async def publish_facebook_image(self, image_url: str, caption: str) -> str:
         page_id, token = await self._page_token_async(None, None)

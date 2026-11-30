@@ -1,0 +1,14 @@
+{
+ "sem_legenda": true,
+ "gancho_ate": 99,
+ "volume_musica": 0.22,
+ "clipes": [
+  "v16:0-14"
+ ],
+ "texto_y": 640,
+ "gancho": "“Transformar o relógio de ponto em um ativo de segurança.”",
+ "cartao": {
+  "headline": "O relógio é o meio, a conformidade é o fim",
+  "cta": "Fale com a 4Core"
+ }
+}

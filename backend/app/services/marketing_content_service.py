@@ -162,7 +162,7 @@ async def suggest_content_topics(
         raise HTTPException(502, "A IA retornou sugestoes em formato invalido.") from exc
 
 
-def normalize_uploaded_art(content: bytes) -> bytes:
+def normalize_uploaded_art(content: bytes, size: tuple[int, int] = (1080, 1350)) -> bytes:
     try:
         image = Image.open(io.BytesIO(content))
         image.load()
@@ -172,9 +172,11 @@ def normalize_uploaded_art(content: bytes) -> bytes:
     width, height = image.size
     if width < 400 or height < 500:
         raise HTTPException(422, "A arte precisa ter no minimo 400 x 500 pixels.")
-    if abs((width / height) - 0.8) > 0.012:
-        raise HTTPException(422, "A arte precisa estar no formato retrato 4:5, por exemplo 1080 x 1350 px.")
-    image = image.resize((1080, 1350), Image.Resampling.LANCZOS)
+    alvo = size[0] / size[1]
+    if abs((width / height) - alvo) > 0.012:
+        formato = "9:16, por exemplo 1080 x 1920 px" if size[1] > size[0] * 1.5 else "retrato 4:5, por exemplo 1080 x 1350 px"
+        raise HTTPException(422, f"A arte precisa estar no formato {formato}.")
+    image = image.resize(size, Image.Resampling.LANCZOS)
     output = io.BytesIO()
     image.save(output, format="PNG", optimize=True)
     return output.getvalue()
@@ -679,7 +681,103 @@ async def _generate_openai_art(prompt: str, headline: str) -> bytes:
         raise HTTPException(502, "A OpenAI não retornou uma imagem válida.") from exc
 
 
-async def generate_art(prompt: str, headline: str) -> str:
+def _caption_support(caption: str, headline: str) -> str:
+    """Uma frase curta da legenda para apoiar o título no story sem produto nem dado."""
+    titulo = " ".join(headline.lower().split())
+    for linha in re.split(r"(?<=[.!?])\s+|\n+", caption or ""):
+        linha = " ".join(linha.split()).strip(" -•")
+        if not linha or "#" in linha or "http" in linha.lower():
+            continue
+        if linha.lower() == titulo or not (20 <= len(linha) <= 110):
+            continue
+        return linha
+    return ""
+
+
+def story_variant(
+    headline: str,
+    caption: str = "",
+    title: str = "",
+    brief: str = "",
+    product: dict | None = None,
+    fact: dict | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Escolhe o molde do story pelo conteúdo e devolve os argumentos de compose_story.
+
+    Produto encontrado: nome, dois selos, foto real. Senão, dado de risco com
+    número e fonte. Senão, só o título com uma linha da legenda de apoio."""
+    from app.services.marketing_brand_system import match_product, match_risk_fact
+    from app.services.marketing_story_templates import local_product_photo
+
+    textos = (headline or "", title or "", brief or "", caption or "")
+    product = product or match_product(*textos)
+    if product:
+        return "produto", {
+            "label": str(product.get("name") or ""),
+            "bullets": [str(selo) for selo in list(product.get("selos") or [])[:2]],
+            "photo": local_product_photo(product),
+            "cta": "Peça uma demonstração",
+        }
+    fact = fact or match_risk_fact(*textos)
+    if fact:
+        return "dado", {
+            "number": fact.get("numero", ""),
+            "context": fact.get("contexto", ""),
+            "source": fact.get("fonte", ""),
+            "cta": "Fale com a 4Core",
+        }
+    return "titulo", {"support": _caption_support(caption, headline), "cta": "Fale com a 4Core"}
+
+
+def active_story_palette(dia=None) -> dict | None:
+    """Paleta sazonal do dia em que o story vai ao ar (hoje, se não vier data).
+
+    A data importa: refazer em novembro um story agendado para janeiro com a
+    paleta de "hoje" punha selo de Black Friday numa peça de janeiro.
+    """
+    from app.services.marketing_seasonal import active_theme, theme_palette
+
+    # Em 30/11/2026 a Andressa vetou o story vermelho de Natal: a data entra só
+    # como selo, e as cores continuam as roxas da marca.
+    paleta = theme_palette(active_theme(dia))
+    return {"nome": paleta["nome"]} if paleta and paleta.get("nome") else None
+
+
+async def render_story_png(
+    headline: str,
+    caption: str = "",
+    title: str = "",
+    brief: str = "",
+    palette: dict | None = None,
+    use_active_palette: bool = True,
+    product: dict | None = None,
+    fact: dict | None = None,
+) -> tuple[bytes, str]:
+    """Story 1080x1920 montado no Pillow, sem modelo de imagem. Devolve (png, variante)."""
+    from app.services.marketing_story_templates import compose_story
+
+    variant, kwargs = story_variant(headline, caption, title, brief, product, fact)
+    if palette is None and use_active_palette:
+        palette = active_story_palette()
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        logo = await _fetch_brand_logo(client)
+    try:
+        content = compose_story(logo, headline, palette=palette, **kwargs)
+    except (TypeError, ValueError, OSError) as exc:
+        raise HTTPException(502, "Não foi possível montar a arte do story.") from exc
+    return content, variant
+
+
+async def generate_art(
+    prompt: str, headline: str, *, caption: str = "", title: str = "", brief: str = ""
+) -> str:
+    """Arte de story. Desde 30/11/2026 sai do molde em código, sem Cloudflare nem
+    OpenRouter; `prompt` fica na assinatura só por compatibilidade."""
+    content, _ = await render_story_png(headline, caption, title, brief)
+    return await store_generated_art(content, "image/png")
+
+
+async def _generate_art_legacy_ai(prompt: str, headline: str) -> str:
     if settings.cloudflare_account_id and settings.cloudflare_api_token:
         content = await _generate_cloudflare_art(prompt, headline)
     elif settings.openai_api_key:
@@ -1481,7 +1579,16 @@ async def _fetch_product_image(client: httpx.AsyncClient, url: str) -> bytes:
     return response.content
 
 
+BRAND_LOGO_PATH = Path(__file__).resolve().parents[1] / "assets" / "brand-logo.png"
+
+
 async def _fetch_brand_logo(client: httpx.AsyncClient) -> bytes:
+    """Logo oficial: a cópia em app/assets primeiro, o site do ERP só se faltar.
+
+    O frontend não sobe junto com o backend, então a cópia local precisa morar
+    dentro de backend/ para existir na função da Vercel."""
+    if BRAND_LOGO_PATH.is_file():
+        return BRAND_LOGO_PATH.read_bytes()
     response = await client.get(BRAND_LOGO_URL, timeout=30.0)
     if response.status_code >= 400:
         raise HTTPException(502, "Nao foi possivel carregar a logo oficial da 4Core.")
@@ -1745,7 +1852,14 @@ async def generate_art_with_usage(
     conseguir contabilizar o custo do passo.
 
     Ordem dos provedores: OpenRouter primeiro quando configurado, porque ele informa
-    o custo real; Cloudflare depois, que é o mais barato dentro da franquia."""
+    o custo real; Cloudflare depois, que é o mais barato dentro da franquia.
+
+    Story não passa por modelo de imagem: sai do molde em código (compose_story)."""
+    if layout != "feed":
+        content, _ = await render_story_png(
+            headline, palette=palette, use_active_palette=palette is None, product=product, fact=fact
+        )
+        return await store_generated_art(content, "image/png"), None
     # Os três primeiros não passam por modelo de imagem nenhum. Saem sem custo,
     # sem texto ilegível e sem risco de o gerador inventar a marca de um terceiro.
     if layout == "feed" and template in {"produto", "comparativo", "dado"}:

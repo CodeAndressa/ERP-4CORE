@@ -1,0 +1,19 @@
+{
+ "clipes": [
+  "v14",
+  "v15",
+  "v16:0-14"
+ ],
+ "gancho": "Não é só um relógio de ponto",
+ "cartao": {
+  "headline": "O relógio é o meio, a conformidade é o fim",
+  "bullets": [
+   "Produtos dentro da lei",
+   "Pós-venda humanizado",
+   "Segurança para a sua empresa"
+  ],
+  "cta": "Envie para quem fecha o ponto"
+ },
+ "gancho_ate": 2.6,
+ "texto_y": 560
+}

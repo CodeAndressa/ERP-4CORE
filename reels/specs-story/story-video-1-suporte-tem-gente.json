@@ -1,0 +1,15 @@
+{
+ "sem_legenda": true,
+ "gancho_ate": 99,
+ "volume_musica": 0.22,
+ "clipes": [
+  "v15"
+ ],
+ "gancho": "Do outro lado do suporte tem gente",
+ "cartao": {
+  "headline": "Atendimento 100% humanizado",
+  "label": "Por trás da 4Core",
+  "cta": "Fale com a gente"
+ },
+ "texto_y": 560
+}

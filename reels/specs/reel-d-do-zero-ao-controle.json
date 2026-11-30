@@ -1,0 +1,22 @@
+{
+ "clipes": [
+  "v03:0-7",
+  "v24:10-27",
+  "v03:30-41"
+ ],
+ "gancho": "Do zero ao controle total em minutos",
+ "corrigir": {
+  "há": "ao"
+ },
+ "cartao": {
+  "headline": "Software, aplicativo e relógio facial",
+  "bullets": [
+   "Implantação completa",
+   "Cadastro dos colaboradores",
+   "Acesso de qualquer lugar"
+  ],
+  "cta": "Envie para quem fecha o ponto"
+ },
+ "gancho_ate": 2.6,
+ "velocidade": 1.15
+}

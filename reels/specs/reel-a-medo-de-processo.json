@@ -1,0 +1,18 @@
+{
+ "clipes": [
+  "v01:0-12",
+  "v01:20-32",
+  "v02:14-30"
+ ],
+ "gancho": "Medo de processo trabalhista?",
+ "cartao": {
+  "headline": "Ponto conferido é processo evitado",
+  "bullets": [
+   "Relógio facial homologado",
+   "Sistema web e aplicativo",
+   "Suporte de quem instala"
+  ],
+  "cta": "Envie para quem fecha o ponto"
+ },
+ "gancho_ate": 2.6
+}

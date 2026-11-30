@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, time, timezone
 import io
+import json
 import secrets
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -24,6 +25,8 @@ from app.services.marketing_art_learning import (
 from app.services.marketing_asset_service import art_response, read_art_bytes, signed_art_url, store_generated_art
 from app.services.marketing_canva_service import build_canva_pptx
 from app.services.marketing_content_service import (
+    active_story_palette,
+    render_story_png,
     FALLBACK_TOPIC_SUGGESTIONS,
     cloudflare_image_models,
     generate_art,
@@ -49,7 +52,7 @@ class ContentCreate(BaseModel):
     brief: str = Field(default="", max_length=4000)
     channel: Literal["instagram", "facebook", "both"] = "instagram"
     format: Literal["image"] = "image"
-    layout: Literal["feed", "story"] = "feed"
+    layout: Literal["feed", "story", "reel", "carousel"] = "feed"
     scheduled_at: datetime | None = None
 
 
@@ -172,8 +175,30 @@ async def _publish(item: MarketingContent, db: Session) -> MarketingContent:
     try:
         image_url = await signed_art_url(item.art_path)
         meta = MetaMarketingService()
-        if item.layout == "story":
-            result = await meta.publish_instagram_story(image_url)
+        video = item.art_path.lower().endswith(".mp4")
+        if item.layout == "carousel" or video:
+            # Reel, story em vídeo e carrossel: o contêiner é criado uma vez e
+            # publicado quando a Meta terminar, talvez numa rodada seguinte.
+            if not item.meta_container_id:
+                if item.layout == "carousel":
+                    extras = json.loads(item.extra_art_paths or "[]")
+                    urls = [await signed_art_url(p, 86400) for p in [item.art_path, *extras]]
+                    item.meta_container_id = await meta.create_carousel_container(urls, item.caption)
+                else:
+                    url = await signed_art_url(item.art_path, 86400)
+                    dados = {"video_url": url, "media_type": "STORIES" if item.layout == "story" else "REELS"}
+                    if item.layout != "story":
+                        dados.update({"caption": item.caption, "share_to_feed": "true"})
+                    item.meta_container_id = await meta.create_container(dados, "o vídeo")
+                db.commit()
+            if not await meta.container_ready(item.meta_container_id, "do vídeo" if video else "do carrossel", 12):
+                item.status = "processing"
+                db.commit()
+                db.refresh(item)
+                return item
+            item.instagram_media_id = await meta.publish_ready(item.meta_container_id, "a publicação")
+        elif item.layout == "story":
+            result = await meta.publish_instagram_story(image_url, video=item.art_path.lower().endswith(".mp4"))
             item.meta_container_id = result["container_id"]
             item.instagram_media_id = result["media_id"]
         else:
@@ -236,7 +261,10 @@ def content_config_status():
     return {
         "api_version": 3,
         "feedback_learning": True,
-        "art_generation": bool(cloudflare_ready or settings.openai_api_key),
+        # Story sai do molde em código desde 30/11/2026: não depende de provedor.
+        # Os campos de modelo abaixo valem só para a cena e a foto do feed.
+        "art_generation": True,
+        "story_art": "template",
         "art_provider": "Cloudflare Workers AI" if cloudflare_ready else "OpenAI" if settings.openai_api_key else None,
         "art_model": (
             cloudflare_models[0]
@@ -282,7 +310,7 @@ async def process_due(db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     due = (
         db.query(MarketingContent)
-        .filter(MarketingContent.status == "scheduled")
+        .filter(MarketingContent.status.in_(["scheduled", "processing"]))
         .filter(MarketingContent.scheduled_at.isnot(None))
         .filter(MarketingContent.scheduled_at <= now)
         .order_by(MarketingContent.scheduled_at.asc())
@@ -367,7 +395,13 @@ async def ensure_daily_story(request: Request, db: Session = Depends(get_db)):
         item.headline = generated["headline"][:200]
         item.image_prompt = generated["image_prompt"]
         db.commit()
-        item.art_path = await generate_art(item.image_prompt, generated["headline"])
+        item.art_path = await generate_art(
+            item.image_prompt,
+            generated["headline"],
+            caption=item.caption or "",
+            title=item.title or "",
+            brief=item.brief or "",
+        )
         item.status = "awaiting_approval"
     except HTTPException as exc:
         item.status = "failed"
@@ -435,8 +469,77 @@ async def upload_edited_art(
     content = await file.read(15 * 1024 * 1024 + 1)
     if len(content) > 15 * 1024 * 1024:
         raise HTTPException(413, "A imagem deve ter no máximo 15 MB.")
-    normalized = normalize_uploaded_art(content)
+    normalized = normalize_uploaded_art(content, (1080, 1920) if item.layout == "story" else (1080, 1350))
     item.art_path = await store_generated_art(normalized, "image/png")
+    item.status = "awaiting_approval"
+    item.approved_at = None
+    item.error_message = ""
+    item.meta_container_id = ""
+    item.instagram_media_id = ""
+    item.facebook_post_id = ""
+    db.commit()
+    db.refresh(item)
+    return _serialize(item)
+
+
+@router.post("/{content_id}/carousel/upload")
+async def upload_carousel(
+    content_id: int,
+    files: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+):
+    """Recebe de 2 a 10 cartões 4:5 de um carrossel, na ordem de exibição.
+
+    Vai tudo numa requisição só, e o total precisa caber nos 4,5 MB da Vercel:
+    mande os cartões em JPG."""
+    item = _get(db, content_id)
+    if item.layout != "carousel":
+        raise HTTPException(409, "Este conteúdo não é um carrossel.")
+    if item.status in {"generating", "publishing", "processing", "published"}:
+        raise HTTPException(409, "Este carrossel não pode receber cartões agora.")
+    if not 2 <= len(files) <= 10:
+        raise HTTPException(422, "O carrossel precisa de 2 a 10 cartões.")
+    caminhos = []
+    for arquivo in files:
+        if arquivo.content_type not in {"image/png", "image/jpeg", "image/webp"}:
+            raise HTTPException(422, "Envie os cartões em PNG, JPG ou WEBP.")
+        bruto = await arquivo.read(5 * 1024 * 1024)
+        caminhos.append(await store_generated_art(normalize_uploaded_art(bruto, (1080, 1350)), "image/png"))
+    item.art_path = caminhos[0]
+    item.extra_art_paths = json.dumps(caminhos[1:])
+    item.status = "awaiting_approval"
+    item.approved_at = None
+    item.error_message = ""
+    item.meta_container_id = ""
+    item.instagram_media_id = ""
+    item.facebook_post_id = ""
+    db.commit()
+    db.refresh(item)
+    return _serialize(item)
+
+
+@router.post("/{content_id}/video/upload")
+async def upload_story_video(
+    content_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Recebe o vídeo pronto de um story (mp4 9:16) e o deixa aguardando aprovação.
+
+    O limite de 4 MB vem da Vercel, que recusa corpo de requisição acima de
+    4,5 MB: o vídeo precisa sair comprimido do editor."""
+    item = _get(db, content_id)
+    if item.layout not in {"story", "reel"}:
+        raise HTTPException(409, "Vídeo por aqui é só para Stories e Reels.")
+    if item.status in {"generating", "publishing", "published"}:
+        raise HTTPException(409, "Esta publicação não pode receber um vídeo agora.")
+    if file.content_type != "video/mp4":
+        raise HTTPException(422, "Envie o vídeo em MP4.")
+    content = await file.read(4 * 1024 * 1024 + 1)
+    if len(content) > 4 * 1024 * 1024:
+        raise HTTPException(413, "O vídeo deve ter no máximo 4 MB.")
+    item.art_path = await store_generated_art(content, "video/mp4")
+    item.format = "video"
     item.status = "awaiting_approval"
     item.approved_at = None
     item.error_message = ""
@@ -463,6 +566,36 @@ async def redo(content_id: int, payload: RedoRequest, db: Session = Depends(get_
     return await redo_piece(db, content_id, payload.pedido)
 
 
+@router.post("/{content_id}/rerender-story")
+async def rerender_story(content_id: int, db: Session = Depends(get_db)):
+    """Refaz só a arte do story no molde atual, sem mexer em texto, data ou status.
+
+    Criado em 30/11/2026 para trocar a arte dos stories já agendados, que tinham
+    saído de foto por IA. A paleta sazonal é a do dia do agendamento.
+    """
+    item = _get(db, content_id)
+    if item.layout != "story":
+        raise HTTPException(409, "Só stories são refeitos por aqui.")
+    if item.status in {"publishing", "published"}:
+        raise HTTPException(409, "Uma publicação enviada não pode ser refeita.")
+    headline = item.headline or item.title
+    if not headline:
+        raise HTTPException(409, "O story não tem título para montar a arte.")
+    dia = item.scheduled_at.astimezone(BRAZIL_TZ).date() if item.scheduled_at else None
+    content, _variante = await render_story_png(
+        headline,
+        caption=item.caption or "",
+        title=item.title or "",
+        brief=item.brief or "",
+        palette=active_story_palette(dia),
+        use_active_palette=False,
+    )
+    item.art_path = await store_generated_art(content, "image/png")
+    db.commit()
+    db.refresh(item)
+    return _serialize(item)
+
+
 @router.post("/{content_id}/generate")
 async def generate_content(content_id: int, db: Session = Depends(get_db)):
     item = _get(db, content_id)
@@ -487,7 +620,13 @@ async def generate_content(content_id: int, db: Session = Depends(get_db)):
         item.headline = generated["headline"][:200]
         item.image_prompt = generated["image_prompt"]
         db.commit()
-        item.art_path = await generate_art(item.image_prompt, generated["headline"])
+        item.art_path = await generate_art(
+            item.image_prompt,
+            generated["headline"],
+            caption=item.caption or "",
+            title=item.title or "",
+            brief=item.brief or "",
+        )
         item.status = "awaiting_approval"
     except HTTPException as exc:
         item.status = "draft"
@@ -532,7 +671,7 @@ async def generate_content_caption(content_id: int, payload: CaptionRequest, db:
 @router.post("/{content_id}/approve")
 def approve_content(content_id: int, payload: ApprovalRequest, db: Session = Depends(get_db)):
     item = _get(db, content_id)
-    if not item.art_path or not item.caption:
+    if not item.art_path or (not item.caption and item.layout != "story"):
         raise HTTPException(409, "Gere e revise a arte antes de aprovar.")
     if payload.scheduled_at is not None:
         item.scheduled_at = _utc(payload.scheduled_at)

@@ -19,7 +19,7 @@ from app.services.marketing_brand_system import PRODUCT_CATALOG as P, RISK_FACTS
 
 OUT = RAIZ / "reels" / "prontos" / "stories-humanos"
 OUT.mkdir(parents=True, exist_ok=True)
-FRAMES = RAIZ / "reels" / "trabalho" / "frames_humanos"
+FRAMES = RAIZ / "reels" / "trabalho" / "frames_fotos"  # fotos reais da equipe, não quadro de vídeo (pedido de 30/11/2026)
 logo = (RAIZ / "frontend/public/Logo com Tipografia 4Core - Principal Transparente.png").read_bytes()
 natal = next(
     x for v in vars(sz).values()
@@ -31,6 +31,20 @@ pal = {"nome": "Natal"}  # sem vermelho: a Andressa vetou em 30/11/2026, fica s�
 
 def foto(nome: str) -> bytes:
     return (FRAMES / f"{nome}.jpg").read_bytes()
+
+
+def mini(nome: str) -> bytes:
+    """A foto como miniatura (recorte 4:5 do rosto ao peito), para entrar na arte
+    com canto arredondado em vez de ocupar a tela toda."""
+    import io as _io
+    from PIL import Image as _Im
+    im = _Im.open(FRAMES / f"{nome}.jpg")
+    w, h = im.size
+    alto = int(w * 1.25)
+    topo = int(h * 0.12)
+    out = _io.BytesIO()
+    im.crop((0, topo, w, topo + alto)).save(out, "JPEG", quality=92)
+    return out.getvalue()
 
 
 ouvido = "Ouvido no DP"
@@ -60,9 +74,9 @@ seqs = {
              support="Atendimento 100% humanizado, do suporte ao pós-venda.",
              background=foto("v02_3")),
         dict(headline="“Transformar o relógio de ponto em um ativo de segurança, e não em uma dor.”",
-             support="Larissa, 4Core", background=foto("v19_6.2")),
+             support="Larissa, 4Core", photo=mini("v19_6.2")),
         dict(headline="“Mais que tecnologia, oferecemos confiança.”",
-             support="Thay, 4Core", background=foto("v20_7.2"), cta="Fale com a gente"),
+             support="Thay, 4Core", photo=mini("v20_7.2"), cta="Fale com a gente"),
     ],
     "seq4-conversa": [
         dict(headline="Qual desculpa você mais ouve no DP?", label="Enquete",

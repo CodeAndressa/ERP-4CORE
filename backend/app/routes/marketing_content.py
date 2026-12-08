@@ -35,7 +35,7 @@ from app.services.marketing_content_service import (
     normalize_uploaded_art,
     suggest_content_topics,
 )
-from app.services.meta_marketing_service import MetaMarketingService
+from app.services.meta_marketing_service import ContainerExpired, MetaMarketingService
 from app.core.config import settings
 
 router = APIRouter(prefix="/marketing/content", tags=["marketing-content"])
@@ -191,7 +191,17 @@ async def _publish(item: MarketingContent, db: Session) -> MarketingContent:
                         dados.update({"caption": item.caption, "share_to_feed": "true"})
                     item.meta_container_id = await meta.create_container(dados, "o vídeo")
                 db.commit()
-            if not await meta.container_ready(item.meta_container_id, "do vídeo" if video else "do carrossel", 12):
+            try:
+                ready = await meta.container_ready(item.meta_container_id, "do vídeo" if video else "do carrossel", 12)
+            except ContainerExpired:
+                # Ficou mais de 24 h esperando (fila parada, por exemplo): a Meta
+                # descarta o contêiner. Limpa o id para a próxima rodada criar outro.
+                item.meta_container_id = ""
+                item.status = "processing"
+                db.commit()
+                db.refresh(item)
+                return item
+            if not ready:
                 item.status = "processing"
                 db.commit()
                 db.refresh(item)

@@ -101,6 +101,14 @@ def _publish_error_detail(erro: dict[str, Any], o_que: str) -> str:
     return f"A Meta recusou {o_que} sem dizer o motivo."
 
 
+class ContainerExpired(HTTPException):
+    """O contêiner passou das 24 h que a Meta guarda e não pode mais ser publicado."""
+
+    def __init__(self, container_id: str):
+        super().__init__(410, f"O contêiner {container_id} venceu na Meta (24 h).")
+        self.container_id = container_id
+
+
 class MetaMarketingService:
     def __init__(self) -> None:
         self.graph_version = settings.meta_graph_version or "v20.0"
@@ -491,7 +499,10 @@ class MetaMarketingService:
             status_code = payload.get("status_code")
             if status_code == "FINISHED":
                 return
-            if status_code in {"ERROR", "EXPIRED"}:
+            if status_code == "EXPIRED":
+                # A Meta guarda o contêiner por 24 h; depois disso é preciso criar outro.
+                raise ContainerExpired(container_id)
+            if status_code == "ERROR":
                 raise HTTPException(
                     502,
                     f"A Meta não processou a arte {o_que}: {payload.get('status', status_code)}",

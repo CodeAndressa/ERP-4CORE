@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Brain, Command, DollarSign, FolderOpen, LayoutDashboard, LogOut, Megaphone, Menu, MoreHorizontal, Search, Settings2, Sparkles, Users, X } from 'lucide-react';
+import { Brain, Command, DollarSign, Download, FolderOpen, LayoutDashboard, LogOut, Megaphone, Menu, MoreHorizontal, Search, Settings2, Sparkles, Users, X } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import MainMenu from './MainMenu';
 import { NotificationsMenu } from './NotificationsMenu';
@@ -9,6 +9,7 @@ import { AIDrawer } from '../shared/components/ai/AIDrawer';
 import { useUIStore } from '../core/store/useUIStore';
 import { trailFor } from '../core/navigation';
 import { useAuthStore } from '../core/store/useAuthStore';
+import { canOfferInstall, usePwaStore } from '../shared/pwa/usePwaStore';
 
 const t = {
   modulos: 'Módulos',
@@ -96,7 +97,7 @@ function MobileDrawer({ open, onClose, pathname }: { open: boolean; onClose: () 
             <button
               onClick={onClose}
               aria-label="Fechar menu"
-              className="absolute right-2 top-5 flex h-8 w-8 items-center justify-center rounded-full"
+              className="absolute right-1 top-3 flex h-11 w-11 items-center justify-center rounded-full"
               style={{ background: 'rgba(255,255,255,0.10)', color: 'rgba(226,219,246,0.8)' }}
             >
               <X size={16} />
@@ -120,6 +121,15 @@ function RouteFallback() {
 function MobileBottomNav({ pathname }: { pathname: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreActive = MOBILE_MORE.some((item) => pathActive(pathname, item.match));
+  const pwa = usePwaStore();
+  // Fica no "Mais" mesmo depois do "Agora nao" do aviso: e por aqui que ela
+  // volta a instalar quando quiser.
+  const offerInstall = canOfferInstall(pwa);
+  const installApp = () => {
+    setMoreOpen(false);
+    if (pwa.deferredPrompt) void pwa.install();
+    else pwa.openIosHelp();
+  };
 
   useEffect(() => { setMoreOpen(false); }, [pathname]);
 
@@ -147,6 +157,12 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
                     </NavLink>
                   );
                 })}
+                {offerInstall && (
+                  <button type="button" onClick={installApp} className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold" style={{ color: 'var(--erp-text)' }}>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: 'var(--erp-surface-2)', color: 'var(--erp-text-muted)' }}><Download size={18} /></span>
+                    Instalar app
+                  </button>
+                )}
               </div>
             </motion.div>
           </motion.div>
@@ -383,7 +399,7 @@ export default function AppLayout() {
           <button
             onClick={() => setDrawerOpen(true)}
             aria-label="Abrir menu"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[color:var(--erp-surface-2)] lg:hidden"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[color:var(--erp-surface-2)] lg:hidden"
             style={{ color: 'var(--erp-text-muted)' }}
           >
             <Menu size={18} />
@@ -393,7 +409,7 @@ export default function AppLayout() {
             <button onClick={openCommand} className="hidden items-center gap-2 rounded-full px-3 py-1.5 text-xs transition sm:flex" style={{ border: '1px solid var(--erp-border)', background: '#fff', color: 'var(--erp-text-muted)' }}><Search size={13} /><span>Buscar</span><kbd className="ml-1 rounded-full px-1.5 py-0.5 text-[10px]" style={{ border: '1px solid var(--erp-border)', background: 'var(--erp-surface-2)', color: 'var(--erp-text-muted)' }}>Ctrl K</kbd></button>
             <button onClick={() => openAIDrawer(title)} className="hidden items-center gap-1.5 rounded-full border border-violet-500/25 bg-white px-3 py-1.5 text-xs font-semibold text-violet-600 transition hover:bg-violet-50 sm:flex"><Sparkles size={13} /><span className="hidden sm:inline">Analisar com IA</span></button>
             <NotificationsMenu />
-            <button onClick={logout} className="flex h-9 w-9 items-center justify-center rounded-full bg-white transition-colors hover:text-violet-600 sm:h-8 sm:w-8" style={{ color: 'var(--erp-text-muted)', border: '1px solid var(--erp-border)' }} title="Sair" aria-label="Sair"><LogOut size={15} /></button>
+            <button onClick={logout} className="flex h-11 w-11 items-center justify-center rounded-full bg-white transition-colors hover:text-violet-600 sm:h-8 sm:w-8" style={{ color: 'var(--erp-text-muted)', border: '1px solid var(--erp-border)' }} title="Sair" aria-label="Sair"><LogOut size={15} /></button>
           </div>
         </header>
         <main className="flex-1 overflow-auto">

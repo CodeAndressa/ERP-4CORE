@@ -396,7 +396,49 @@ export default function CostControlPage({ kind }: { kind?: CostKind }) {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
         <Card padding="lg">
           <CardHeader title="Custos cadastrados" subtitle="Pontuais, mensais e recorrentes em uma única lista" />
-          <div className="overflow-x-auto">
+          {/* No celular, um bloco por custo: a tabela tem dez colunas. */}
+          <ul className="divide-y md:hidden" style={{ borderColor: 'var(--erp-border)' }}>
+            {loading && [1, 2, 3].map((i) => <li key={i} className="py-2"><div className="h-16 animate-pulse rounded-xl" style={{ background: 'var(--erp-surface-2)' }} /></li>)}
+            {!loading && costGroups.map((group) => {
+              const label = group.filter === 'fixed' ? 'Pontual' : group.filter === 'monthly' ? 'Mensal' : 'Recorrente';
+              const isExpanded = expandedGroups.includes(group.key);
+              const canExpand = group.installments.length > 1;
+              return (
+                <li key={group.key} className="py-3" style={{ borderColor: 'var(--erp-border)' }}>
+                  <div className="flex items-start gap-2">
+                    <button type="button" onClick={() => canExpand && toggleGroup(group.key)} aria-expanded={canExpand ? isExpanded : undefined} className="min-w-0 flex-1 text-left">
+                      <span className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--erp-text)' }}>
+                        {canExpand && <ChevronDown size={15} className="shrink-0 transition-transform" style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }} />}
+                        <span className="truncate">{group.item.description}</span>
+                      </span>
+                      <span className="mt-0.5 block text-xs" style={{ color: 'var(--erp-text-muted)' }}>{label} · {group.item.category}{group.item.vendor ? ` · ${group.item.vendor}` : ''}</span>
+                      <span className="mt-1.5 grid grid-cols-3 gap-2 text-xs tabular-nums">
+                        <span><span className="block" style={{ color: 'var(--erp-text-dim)' }}>Total</span><strong style={{ color: 'var(--erp-amber)' }}>{currency(group.total, 2)}</strong></span>
+                        <span><span className="block" style={{ color: 'var(--erp-text-dim)' }}>Pago</span><strong style={{ color: 'var(--erp-emerald)' }}>{currency(group.paidTotal, 2)}</strong></span>
+                        <span><span className="block" style={{ color: 'var(--erp-text-dim)' }}>A pagar</span><strong style={{ color: 'var(--erp-cyan)' }}>{currency(group.payableTotal, 2)}</strong></span>
+                      </span>
+                      <span className="mt-1 block text-xs" style={{ color: 'var(--erp-text-muted)' }}>{group.paid.length} pagas / {group.payable.length} a vencer{group.nextDue ? ` · próximo ${formatDate(group.nextDue.date)}` : ''}</span>
+                    </button>
+                    <button type="button" onClick={() => removeCost(group.item)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ border: '1px solid var(--erp-border)', color: 'var(--erp-rose)', background: '#fff' }} aria-label="Remover custo">
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                  {isExpanded && (
+                    <ul className="mt-2 space-y-1 rounded-xl p-2" style={{ background: 'var(--erp-surface-2)' }}>
+                      {group.installments.map((item) => (
+                        <li key={item.id} className="flex justify-between gap-3 text-xs tabular-nums" style={{ color: 'var(--erp-text-muted)' }}>
+                          <span>{formatDate(item.date)} · {item.date < today ? 'paga' : 'a vencer'}</span>
+                          <span className="font-semibold" style={{ color: 'var(--erp-amber)' }}>{currency(item.value, 2)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+            {!loading && costGroups.length === 0 && <li className="py-10 text-center text-sm" style={{ color: 'var(--erp-text-muted)' }}>Nenhum custo cadastrado</li>}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--erp-border)' }}>

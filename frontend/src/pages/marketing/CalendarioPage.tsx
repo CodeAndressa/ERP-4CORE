@@ -206,13 +206,13 @@ export default function CalendarioPage() {
             {viewMonth.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
           </p>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => changeMonth(-1)} aria-label="Mês anterior" className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-[var(--erp-surface-2)]" style={{ color: 'var(--erp-text-muted)' }}>
+            <button type="button" onClick={() => changeMonth(-1)} aria-label="Mês anterior" className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-lg transition-colors hover:bg-[var(--erp-surface-2)]" style={{ color: 'var(--erp-text-muted)' }}>
               <ChevronLeft size={14} />
             </button>
-            <button type="button" onClick={() => { setViewMonth(() => { const d = new Date(); d.setDate(1); return d; }); setSelectedDate(null); }} className="rounded-lg px-2 py-1 text-[11px] font-medium transition-colors hover:bg-[var(--erp-surface-2)]" style={{ color: 'var(--erp-text-muted)' }}>
+            <button type="button" onClick={() => { setViewMonth(() => { const d = new Date(); d.setDate(1); return d; }); setSelectedDate(null); }} className="min-w-11 rounded-lg px-2 py-1 text-[11px] font-medium sm:min-w-0 transition-colors hover:bg-[var(--erp-surface-2)]" style={{ color: 'var(--erp-text-muted)' }}>
               Hoje
             </button>
-            <button type="button" onClick={() => changeMonth(1)} aria-label="Próximo mês" className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-[var(--erp-surface-2)]" style={{ color: 'var(--erp-text-muted)' }}>
+            <button type="button" onClick={() => changeMonth(1)} aria-label="Próximo mês" className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-lg transition-colors hover:bg-[var(--erp-surface-2)]" style={{ color: 'var(--erp-text-muted)' }}>
               <ChevronRight size={14} />
             </button>
           </div>

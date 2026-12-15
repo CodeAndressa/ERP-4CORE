@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Phone, Mail, Users, Bell, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+import { Phone, Mail, Users, Bell, CheckCircle, Clock, AlertTriangle, MessageCircle } from 'lucide-react';
 import { api } from '../../services/api';
 import { Card } from '../../shared/components/ui/Card';
 import { MetricCard } from '../../shared/components/layout/MetricCard';
@@ -18,6 +18,7 @@ interface Followup {
   status: FollowStatus;
   priority: Priority;
   notes: string;
+  phone?: string | null;
 }
 
 interface Lead {
@@ -81,7 +82,55 @@ function normalizeFollowup(lead: Lead): Followup {
     status: statusFromLead(lead),
     priority: priorityFromLead(lead),
     notes: lead.next_action || lead.notes || 'Sem próxima ação definida',
+    phone: lead.phone,
   };
+}
+
+/** Numero para o wa.me: so digitos, com o 55 do Brasil quando vier sem DDI. */
+function whatsappNumber(phone?: string | null) {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  return digits.length <= 11 ? `55${digits}` : digits;
+}
+
+/** O follow-up no celular: um cartao por lead, com o contato a um toque.
+ *  A tabela de seis colunas ficava cortada em 375 px. */
+function FollowupCard({ f }: { f: Followup }) {
+  const pc = PRIORITY_CONFIG[f.priority];
+  const isUrgent = daysUntil(f.nextContact) <= 1 && f.status === 'ativo';
+  const wa = whatsappNumber(f.phone);
+  return (
+    <li className="rounded-2xl border p-3.5" style={{ borderColor: isUrgent ? 'var(--erp-rose-border)' : 'var(--erp-border)', background: isUrgent ? 'rgba(190,18,60,0.04)' : 'var(--erp-surface)' }}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--erp-text)' }}>
+            {f.status === 'concluido' && <CheckCircle size={13} style={{ color: 'var(--erp-emerald)' }} />}
+            {f.status === 'espera' && <Clock size={13} style={{ color: 'var(--erp-amber)' }} />}
+            <span className="truncate">{f.name}</span>
+          </p>
+          <p className="truncate text-xs" style={{ color: 'var(--erp-text-muted)' }}>{f.company}</p>
+        </div>
+        <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: pc.bg, color: pc.color }}>{pc.label}</span>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: 'var(--erp-text-muted)' }}>
+        <span className="flex items-center gap-1.5 tabular-nums">
+          <Clock size={12} />
+          {f.nextContact ? new Date(f.nextContact + 'T12:00:00').toLocaleDateString('pt-BR') : 'Sem data'}
+          {f.nextContact && <DaysBadge iso={f.nextContact} />}
+        </span>
+        <span className="flex items-center gap-1.5">{TYPE_ICONS[f.type]}{TYPE_LABELS[f.type]}</span>
+      </div>
+      <p className="mt-2 text-sm" style={{ color: 'var(--erp-text)' }}>{f.notes}</p>
+      {f.phone && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <a href={`tel:${f.phone.replace(/[^\d+]/g, '')}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-medium" style={{ background: 'var(--erp-surface-2)', color: 'var(--erp-text)' }}><Phone size={15} />Ligar</a>
+          {wa ? (
+            <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-medium" style={{ background: 'var(--erp-emerald-soft)', color: 'var(--erp-emerald)' }}><MessageCircle size={15} />WhatsApp</a>
+          ) : <span />}
+        </div>
+      )}
+    </li>
+  );
 }
 
 function DaysBadge({ iso }: { iso?: string | null }) {
@@ -122,7 +171,16 @@ export default function FollowupPage() {
       <div><h1 className="text-2xl font-bold" style={{ color: 'var(--erp-text)' }}>Follow-up</h1><p className="text-sm mt-1" style={{ color: 'var(--erp-text-muted)' }}>Acompanhamento gerado pelos leads cadastrados manualmente</p></div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><MetricCard label="Ativos" value={String(ativos)} detail="em acompanhamento" tone="violet" icon={<Bell size={16} />} /><MetricCard label="Urgentes" value={String(urgentes)} detail="contatar hoje/amanhã" tone="rose" icon={<AlertTriangle size={16} />} /><MetricCard label="Concluídos" value={String(concluidos)} detail="leads fechados/perdidos" tone="emerald" icon={<CheckCircle size={16} />} /></div>
       <div className="flex items-center gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap">{TABS.map((tab) => { const active = filter === tab.id; return <button key={tab.id} onClick={() => setFilter(tab.id)} className="flex flex-shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all" style={{ background: active ? 'var(--erp-violet-dim)' : 'transparent', color: active ? 'var(--erp-violet-light)' : 'var(--erp-text-muted)', border: active ? '1px solid var(--erp-violet)44' : '1px solid transparent' }}>{tab.label}<span className="rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: 'var(--erp-surface-2)', color: 'var(--erp-text-dim)' }}>{tab.count}</span></button>; })}</div>
-      <Card padding="sm">{loading ? <div className="space-y-2 p-4">{[1, 2, 3, 4].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl" style={{ background: 'var(--erp-surface-2)' }} />)}</div> : filtered.length === 0 ? <div className="py-14 text-center text-sm" style={{ color: 'var(--erp-text-muted)' }}>Nenhum lead para acompanhamento.</div> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr style={{ borderBottom: '1px solid var(--erp-border)' }}>{['Lead', 'Empresa', 'Próximo contato', 'Tipo', 'Prioridade', 'Notas'].map((h) => <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--erp-text-muted)' }}>{h}</th>)}</tr></thead><tbody>{filtered.map((f, i) => { const pc = PRIORITY_CONFIG[f.priority]; const days = daysUntil(f.nextContact); const isUrgent = days <= 1 && f.status === 'ativo'; return <tr key={f.id} style={{ borderBottom: i < filtered.length - 1 ? '1px solid var(--erp-border)' : undefined, background: isUrgent ? 'rgba(190,18,60,0.04)' : undefined }} onMouseEnter={(e) => { if (!isUrgent) e.currentTarget.style.background = 'var(--erp-surface-2)'; }} onMouseLeave={(e) => { e.currentTarget.style.background = isUrgent ? 'rgba(190,18,60,0.04)' : 'transparent'; }}><td className="px-4 py-3"><div className="flex items-center gap-2">{f.status === 'concluido' && <CheckCircle size={12} style={{ color: 'var(--erp-emerald)' }} />}{f.status === 'espera' && <Clock size={12} style={{ color: 'var(--erp-amber)' }} />}<span className="font-medium" style={{ color: 'var(--erp-text)' }}>{f.name}</span></div></td><td className="px-4 py-3 text-xs" style={{ color: 'var(--erp-text-muted)' }}>{f.company}</td><td className="px-4 py-3"><div className="flex flex-col gap-0.5"><span className="text-xs tabular-nums" style={{ color: 'var(--erp-text-muted)' }}>{f.nextContact ? new Date(f.nextContact + 'T12:00:00').toLocaleDateString('pt-BR') : '-'}</span><DaysBadge iso={f.nextContact} /></div></td><td className="px-4 py-3"><div className="flex items-center gap-1.5">{TYPE_ICONS[f.type]}<span className="text-xs" style={{ color: 'var(--erp-text-muted)' }}>{TYPE_LABELS[f.type]}</span></div></td><td className="px-4 py-3"><span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: pc.bg, color: pc.color }}>{pc.label}</span></td><td className="px-4 py-3 text-xs max-w-[260px] truncate" style={{ color: 'var(--erp-text-muted)' }}>{f.notes}</td></tr>; })}</tbody></table></div>}</Card>
+      <div className="sm:hidden">
+        {loading ? (
+          <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl" style={{ background: 'var(--erp-surface-2)' }} />)}</div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border py-12 text-center text-sm" style={{ borderColor: 'var(--erp-border)', color: 'var(--erp-text-muted)' }}>Nenhum lead para acompanhamento.</div>
+        ) : (
+          <ul className="space-y-2">{filtered.map((f) => <FollowupCard key={f.id} f={f} />)}</ul>
+        )}
+      </div>
+      <Card padding="sm" className="hidden sm:block">{loading ? <div className="space-y-2 p-4">{[1, 2, 3, 4].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl" style={{ background: 'var(--erp-surface-2)' }} />)}</div> : filtered.length === 0 ? <div className="py-14 text-center text-sm" style={{ color: 'var(--erp-text-muted)' }}>Nenhum lead para acompanhamento.</div> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr style={{ borderBottom: '1px solid var(--erp-border)' }}>{['Lead', 'Empresa', 'Próximo contato', 'Tipo', 'Prioridade', 'Notas'].map((h) => <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--erp-text-muted)' }}>{h}</th>)}</tr></thead><tbody>{filtered.map((f, i) => { const pc = PRIORITY_CONFIG[f.priority]; const days = daysUntil(f.nextContact); const isUrgent = days <= 1 && f.status === 'ativo'; return <tr key={f.id} style={{ borderBottom: i < filtered.length - 1 ? '1px solid var(--erp-border)' : undefined, background: isUrgent ? 'rgba(190,18,60,0.04)' : undefined }} onMouseEnter={(e) => { if (!isUrgent) e.currentTarget.style.background = 'var(--erp-surface-2)'; }} onMouseLeave={(e) => { e.currentTarget.style.background = isUrgent ? 'rgba(190,18,60,0.04)' : 'transparent'; }}><td className="px-4 py-3"><div className="flex items-center gap-2">{f.status === 'concluido' && <CheckCircle size={12} style={{ color: 'var(--erp-emerald)' }} />}{f.status === 'espera' && <Clock size={12} style={{ color: 'var(--erp-amber)' }} />}<span className="font-medium" style={{ color: 'var(--erp-text)' }}>{f.name}</span></div></td><td className="px-4 py-3 text-xs" style={{ color: 'var(--erp-text-muted)' }}>{f.company}</td><td className="px-4 py-3"><div className="flex flex-col gap-0.5"><span className="text-xs tabular-nums" style={{ color: 'var(--erp-text-muted)' }}>{f.nextContact ? new Date(f.nextContact + 'T12:00:00').toLocaleDateString('pt-BR') : '-'}</span><DaysBadge iso={f.nextContact} /></div></td><td className="px-4 py-3"><div className="flex items-center gap-1.5">{TYPE_ICONS[f.type]}<span className="text-xs" style={{ color: 'var(--erp-text-muted)' }}>{TYPE_LABELS[f.type]}</span></div></td><td className="px-4 py-3"><span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: pc.bg, color: pc.color }}>{pc.label}</span></td><td className="px-4 py-3 text-xs max-w-[260px] truncate" style={{ color: 'var(--erp-text-muted)' }}>{f.notes}</td></tr>; })}</tbody></table></div>}</Card>
     </div>
   );
 }

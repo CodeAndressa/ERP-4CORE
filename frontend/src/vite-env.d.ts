@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/react" />
 
 declare interface ImportMetaEnv {
   readonly VITE_API_BASE_URL: string;

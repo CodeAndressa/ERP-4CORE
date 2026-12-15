@@ -1,4 +1,5 @@
 import { api } from '../../services/api';
+import { saveFile, shareFile } from '../../shared/fileDelivery';
 
 export type Billing = 'unico' | 'mensal';
 export type DiscountTarget = 'unico' | 'mensal' | 'ambos';
@@ -101,15 +102,27 @@ export interface ProposalWithQuote {
 
 export const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
-/** Baixa o PDF da proposta (modelo de 7 slides com o slide de preços preenchido). */
-export async function downloadProposalPdf(id: number, client: string, code: string) {
+function proposalFilename(client: string, code: string) {
+  return `Proposta 4Core - ${client} - ${code.replace('/', '-')}.pdf`;
+}
+
+async function fetchProposalPdf(id: number) {
   const { data } = await api.get(`/proposals/${id}/pdf`, { responseType: 'blob' });
-  const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `Proposta 4Core - ${client} - ${code.replace('/', '-')}.pdf`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return new Blob([data], { type: 'application/pdf' });
+}
+
+/** Baixa o PDF da proposta (modelo de 7 slides com o slide de preços
+ *  preenchido). No iPhone abre a folha de compartilhamento, que tem
+ *  "Salvar em Arquivos": o download por link não funciona direito lá. */
+export async function downloadProposalPdf(id: number, client: string, code: string) {
+  await saveFile(await fetchProposalPdf(id), proposalFilename(client, code));
+}
+
+/** Manda o PDF da proposta pela folha de compartilhamento do celular
+ *  (WhatsApp, e-mail). Onde o navegador não compartilha arquivo, baixa. */
+export async function shareProposalPdf(id: number, client: string, code: string) {
+  await shareFile(await fetchProposalPdf(id), proposalFilename(client, code), {
+    title: `Proposta 4Core - ${client}`,
+    text: `Segue a proposta da 4Core para ${client}.`,
+  });
 }

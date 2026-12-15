@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Calculator, CheckCircle2, ChevronDown, Copy, Download, ImagePlus, Star, Eye, EyeOff, FileSignature, Minus, Plus, RotateCcw, Save, Search, Sparkles, Users } from 'lucide-react';
+import { AlertTriangle, Calculator, CheckCircle2, ChevronDown, Copy, Download, ImagePlus, Star, Eye, EyeOff, FileSignature, Minus, Plus, RotateCcw, Save, Search, Send, Sparkles, Users } from 'lucide-react';
 import { api } from '../../services/api';
 import { Card } from '../../shared/components/ui/Card';
-import { CLIENT_FIELDS, downloadProposalPdf, money, type Billing, type ClientInfo, type DiscountTarget, type ProposalWithQuote, type Quote } from './documentos';
+import { deviceSharesFiles } from '../../shared/fileDelivery';
+import { CLIENT_FIELDS, downloadProposalPdf, money, shareProposalPdf, type Billing, type ClientInfo, type DiscountTarget, type ProposalWithQuote, type Quote } from './documentos';
 
 interface PriceItem {
   id: string;
@@ -89,6 +90,12 @@ export default function OrcamentoPage() {
   const [showClientInfo, setShowClientInfo] = useState(false);
   const [saved, setSaved] = useState<ProposalWithQuote | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const canShare = useMemo(() => deviceSharesFiles(), []);
+  // No celular o resumo fica no fim de uma pagina longa. A barra fixa com os
+  // totais aparece enquanto ele esta fora da tela.
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const [summaryInView, setSummaryInView] = useState(false);
   const [table, setTable] = useState<PriceTable | null>(null);
   const [loadError, setLoadError] = useState('');
   const [leads, setLeads] = useState<LeadOption[]>([]);
@@ -347,13 +354,36 @@ export default function OrcamentoPage() {
     }
   }
 
+  // Manda o PDF da proposta ja salva pela folha de compartilhamento do
+  // celular (WhatsApp). Um toque proprio, separado do "Gerar PDF": o
+  // compartilhamento precisa de um toque recente e o salvar + gerar demora.
+  async function sharePdf() {
+    if (!saved) return;
+    setSharing(true);
+    try {
+      await shareProposalPdf(saved.id, saved.client, saved.code);
+    } catch {
+      setSaveError('Não consegui gerar o PDF para enviar.');
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  useEffect(() => {
+    const node = summaryRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setSummaryInView(entry.isIntersecting), { threshold: 0.15 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [table]);
+
   if (loadError) return <Card padding="lg"><p className="text-sm" style={{ color: 'var(--erp-rose)' }}>{loadError}</p></Card>;
   if (!table) return <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl" style={{ background: 'var(--erp-surface-2)' }} />)}</div>;
 
   const t = quote?.totals;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20 lg:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--erp-text)' }}>{editId ? 'Editar orçamento' : 'Calculadora de orçamento'}</h1>
@@ -518,8 +548,8 @@ export default function OrcamentoPage() {
                   {items.map((item) => {
                     const qty = quantities[item.id] ?? 0;
                     return (
-                      <div key={item.id} className="flex flex-wrap items-center gap-3 py-2.5" style={{ borderColor: 'var(--erp-border)' }}>
-                        <div className="min-w-0 flex-1">
+                      <div key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" style={{ borderColor: 'var(--erp-border)' }}>
+                        <div className="min-w-0 flex-1 basis-full sm:basis-0">
                           <div className="text-sm font-medium" style={{ color: 'var(--erp-text)' }}>{item.name}</div>
                           <div className="text-xs tabular-nums" style={{ color: 'var(--erp-text-muted)' }}>
                             {money(item.price)}{item.billing === 'mensal' ? '/mês' : ''}
@@ -533,11 +563,11 @@ export default function OrcamentoPage() {
                           )}
                         </div>
                         <div className="flex items-center gap-1">
-                          <button type="button" aria-label={`Diminuir ${item.name}`} onClick={() => setQty(item.id, qty - 1)} disabled={qty === 0} className="grid h-8 w-8 place-items-center rounded-lg disabled:opacity-40" style={inputStyle}><Minus size={14} /></button>
-                          <input aria-label={`Quantidade de ${item.name}`} inputMode="numeric" value={qty || ''} placeholder="0" onChange={(e) => setQty(item.id, Number(e.target.value.replace(/\D/g, '')) || 0)} className="h-8 w-14 rounded-lg text-center text-sm tabular-nums outline-none" style={inputStyle} />
-                          <button type="button" aria-label={`Aumentar ${item.name}`} onClick={() => setQty(item.id, qty + 1)} className="grid h-8 w-8 place-items-center rounded-lg" style={inputStyle}><Plus size={14} /></button>
+                          <button type="button" aria-label={`Diminuir ${item.name}`} onClick={() => setQty(item.id, qty - 1)} disabled={qty === 0} className="grid h-11 w-11 place-items-center rounded-lg disabled:opacity-40 sm:h-8 sm:w-8" style={inputStyle}><Minus size={14} /></button>
+                          <input aria-label={`Quantidade de ${item.name}`} inputMode="numeric" value={qty || ''} placeholder="0" onChange={(e) => setQty(item.id, Number(e.target.value.replace(/\D/g, '')) || 0)} className="h-11 w-14 rounded-lg sm:h-8 text-center text-sm tabular-nums outline-none" style={inputStyle} />
+                          <button type="button" aria-label={`Aumentar ${item.name}`} onClick={() => setQty(item.id, qty + 1)} className="grid h-11 w-11 place-items-center rounded-lg sm:h-8 sm:w-8" style={inputStyle}><Plus size={14} /></button>
                         </div>
-                        <div className="w-28 text-right text-sm font-semibold tabular-nums" style={{ color: qty ? 'var(--erp-text)' : 'var(--erp-text-dim)' }}>
+                        <div className="ml-auto w-28 text-right text-sm font-semibold tabular-nums" style={{ color: qty ? 'var(--erp-text)' : 'var(--erp-text-dim)' }}>
                           {money(item.price * qty)}{item.billing === 'mensal' && qty ? '/mês' : ''}
                         </div>
                       </div>
@@ -574,7 +604,7 @@ export default function OrcamentoPage() {
           </Card>
         </div>
 
-        <div className="lg:sticky lg:top-4 lg:self-start">
+        <div ref={summaryRef} id="resumo-orcamento" className="scroll-mt-20 lg:sticky lg:top-4 lg:self-start">
           <Card padding="lg">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--erp-text)' }}><Calculator size={15} /> Resumo{options.length > 1 ? ` · ${options[currentIndex].label}` : ''}</h2>
@@ -657,17 +687,22 @@ export default function OrcamentoPage() {
             {calcError && <p className="mt-3 text-xs" style={{ color: 'var(--erp-rose)' }}>{calcError}</p>}
             {saveError && <p className="mt-3 text-xs" style={{ color: 'var(--erp-rose)' }}>{saveError}</p>}
 
-            <button type="button" onClick={() => void saveAndDownload()} disabled={saving || downloading} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium disabled:opacity-60" style={{ background: 'var(--erp-violet)', color: '#fff' }}>
+            <button type="button" onClick={() => void saveAndDownload()} disabled={saving || downloading} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium disabled:opacity-60" style={{ background: 'var(--erp-violet)', color: '#fff' }}>
               <Download size={14} /> {saving ? 'Salvando...' : downloading ? 'Gerando PDF...' : `Gerar PDF da proposta${options.length > 1 ? ` (${options.length} opções)` : ''}`}
             </button>
-            <button type="button" onClick={() => void save()} disabled={saving} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm font-medium disabled:opacity-60" style={{ ...inputStyle, background: 'var(--erp-surface)' }}>
+            <button type="button" onClick={() => void save()} disabled={saving} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl py-2 text-sm font-medium disabled:opacity-60" style={{ ...inputStyle, background: 'var(--erp-surface)' }}>
               <Save size={14} /> {saved || editId ? 'Salvar alterações' : 'Só salvar'}
             </button>
 
             {saved && (
               <div className="mt-3 space-y-2 rounded-xl p-3" style={{ background: 'var(--erp-emerald-soft)', border: '1px solid var(--erp-emerald-border)' }}>
                 <p className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--erp-emerald)' }}><CheckCircle2 size={14} /> Proposta #{saved.code} salva.</p>
-                <Link to={`/comercial/propostas/${saved.id}/contrato`} className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm font-medium" style={{ ...inputStyle, background: 'var(--erp-surface)' }}>
+                {canShare && (
+                  <button type="button" onClick={() => void sharePdf()} disabled={sharing} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl py-2 text-sm font-medium disabled:opacity-60" style={{ ...inputStyle, background: 'var(--erp-surface)' }}>
+                    <Send size={14} /> {sharing ? 'Gerando PDF...' : 'Enviar PDF (WhatsApp, e-mail)'}
+                  </button>
+                )}
+                <Link to={`/comercial/propostas/${saved.id}/contrato`} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl py-2 text-sm font-medium" style={{ ...inputStyle, background: 'var(--erp-surface)' }}>
                   <FileSignature size={14} /> Gerar contrato
                 </Link>
               </div>
@@ -675,6 +710,26 @@ export default function OrcamentoPage() {
           </Card>
         </div>
       </div>
+
+      {t && quote && quote.lines.length > 0 && !summaryInView && (
+        <div
+          className="fixed inset-x-3 z-40 flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 lg:hidden"
+          style={{ bottom: 'calc(4.9rem + env(safe-area-inset-bottom))', borderColor: 'var(--erp-border-strong)', boxShadow: 'var(--erp-shadow-float)' }}
+        >
+          <div className="min-w-0 flex-1 text-xs leading-tight" style={{ color: 'var(--erp-text-muted)' }}>
+            {t.monthly_final > 0 && <div><span className="text-sm font-semibold tabular-nums" style={{ color: 'var(--erp-text)' }}>{money(t.monthly_final)}</span>/mês</div>}
+            {t.one_time_final > 0 && <div><span className="text-sm font-semibold tabular-nums" style={{ color: 'var(--erp-text)' }}>{money(t.one_time_final)}</span> à vista</div>}
+          </div>
+          <button
+            type="button"
+            onClick={() => summaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white"
+            style={{ background: 'var(--erp-violet)' }}
+          >
+            <Calculator size={15} /> Resumo e PDF
+          </button>
+        </div>
+      )}
     </div>
   );
 }

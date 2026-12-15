@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Maximize2, Minimize2, Printer } from 'lucide-react';
 import '@fontsource/poppins/300.css';
 import '@fontsource/poppins/400.css';
 import '@fontsource/poppins/600.css';
@@ -391,6 +391,48 @@ const CONTRACT_CSS = `
 }
 `;
 
+/** Largura da folha A4 em px CSS (210 mm a 96 dpi). */
+const SHEET_PX = 794;
+
+/** A previa do contrato e uma folha A4 de 794 px. No celular ela rolava de
+ *  lado; aqui ela encolhe para caber na largura, com um botao para ver em
+ *  tamanho real. `zoom` (e nao `transform`) porque reduz tambem o espaco que a
+ *  folha ocupa no layout. */
+function SheetPreview({ children }: { children: ReactNode }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState(SHEET_PX);
+  const [realSize, setRealSize] = useState(false);
+
+  useEffect(() => {
+    const node = boxRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setAvailable(entry.contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const scale = Math.min(1, available / SHEET_PX);
+  const shrinks = scale < 0.98;
+
+  return (
+    <div className="min-w-0 rounded-2xl p-3 sm:p-4" style={{ background: 'var(--erp-surface-3)' }}>
+      {shrinks && (
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <p className="text-xs" style={{ color: 'var(--erp-text-muted)' }}>{realSize ? 'Tamanho real: arraste para os lados.' : 'Prévia reduzida. O PDF sai em A4.'}</p>
+          <button type="button" onClick={() => setRealSize((value) => !value)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium" style={{ background: 'var(--erp-surface)', color: 'var(--erp-text)', border: '1px solid var(--erp-border)' }}>
+            {realSize ? <Minimize2 size={14} /> : <Maximize2 size={14} />}{realSize ? 'Caber na tela' : 'Tamanho real'}
+          </button>
+        </div>
+      )}
+      <div ref={boxRef} className={realSize ? 'overflow-x-auto' : 'overflow-hidden'}>
+        <div className="mx-auto w-[210mm] bg-white shadow-xl" style={!realSize && shrinks ? { zoom: scale } : undefined}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ContratoPage() {
   const { id } = useParams();
   const [proposal, setProposal] = useState<ProposalWithQuote | null>(null);
@@ -493,11 +535,9 @@ export default function ContratoPage() {
           </Card>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl p-4" style={{ background: 'var(--erp-surface-3)' }}>
-          <div className="mx-auto w-[210mm] bg-white shadow-xl">
-            <ContractDocument {...docProps} />
-          </div>
-        </div>
+        <SheetPreview>
+          <ContractDocument {...docProps} />
+        </SheetPreview>
       </div>
 
       {createPortal(<div className="ct-print-root"><ContractDocument {...docProps} /></div>, document.body)}

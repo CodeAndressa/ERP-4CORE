@@ -1,6 +1,11 @@
 # O que NÃO vai para a Vercel no `vercel --prod`.
-# Sem este arquivo a CLI só ignora .venv/node_modules/__pycache__ e mandaria
-# o banco local, tokens e logs junto com o código.
+# Sem este arquivo a CLI só ignora .venv/node_modules/__pycache__ e mandava o
+# banco local (app.db), logs e testes junto com o código.
+# Produção usa o Postgres da DATABASE_URL: o app.db local não é usado lá.
+#
+# ATENÇÃO: .meta_tokens.json e uploads/ continuam indo, como nos deploys
+# anteriores, porque o token_store cai no arquivo quando a chave não está no
+# Supabase. Tirar daqui só depois de confirmar os tokens no Supabase (app_settings).
 .venv/
 venv/
 __pycache__/
@@ -13,7 +18,5 @@ scripts/
 .env
 .env.*
 !.env.example
-.meta_tokens.json
 *.log
-uploads/
 .impeccable/

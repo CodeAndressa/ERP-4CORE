@@ -513,7 +513,7 @@ export default function CobrancasPage() {
       <section className="overflow-hidden rounded-2xl border bg-white" style={{ borderColor: 'var(--erp-border)' }}>
         <div className="flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4" style={{ borderColor: 'var(--erp-border)' }}>
           <div className="flex rounded-xl bg-[var(--erp-surface-2)] p-1" role="tablist" aria-label="Tipo de cobrança">
-            {kinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} onClick={() => setKind(item.id)} className="min-h-10 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors sm:flex-none" style={{ background: kind === item.id ? '#fff' : 'transparent', color: kind === item.id ? 'var(--erp-violet)' : 'var(--erp-text-muted)' }}>{item.label}</button>)}
+            {kinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} onClick={() => setKind(item.id)} className="min-h-tap flex-1 rounded-lg sm:min-h-10 px-4 text-sm font-semibold transition-colors sm:flex-none" style={{ background: kind === item.id ? '#fff' : 'transparent', color: kind === item.id ? 'var(--erp-violet)' : 'var(--erp-text-muted)' }}>{item.label}</button>)}
           </div>
           <label className="flex h-11 min-w-0 items-center gap-2 rounded-xl bg-[var(--erp-surface-2)] px-3 sm:w-80">
             <Search size={16} style={{ color: 'var(--erp-text-dim)' }} />

@@ -252,7 +252,26 @@ function FinanceiroCockpit() {
 
       <Card padding="lg">
         <CardHeader title="Mapa mensal" subtitle="Tudo que importa para decidir rápido" />
-        <div className="overflow-x-auto">
+        {/* No celular, um bloco por mes: seis colunas de valor nao cabem em
+            375 px sem rolar de lado. */}
+        <ul className="space-y-2 md:hidden">
+          {loading && [1, 2, 3].map((i) => <li key={i} className="h-24 animate-pulse rounded-xl" style={{ background: 'var(--erp-surface-2)' }} />)}
+          {!loading && rows.map((row) => (
+            <li key={row.month} className="rounded-xl p-3" style={{ background: 'var(--erp-surface-2)' }}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-semibold" style={{ color: 'var(--erp-text)' }}>{row.label}</span>
+                <span className="font-semibold tabular-nums" style={{ color: row.saldo >= 0 ? 'var(--erp-emerald)' : 'var(--erp-rose)' }}>{currency(row.saldo, 2)}</span>
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs tabular-nums">
+                <div className="min-w-0"><dt style={{ color: 'var(--erp-text-muted)' }}>ASAAS</dt><dd style={{ color: 'var(--erp-emerald)' }}>{currency(row.asaas, 2)}</dd></div>
+                <div className="min-w-0"><dt style={{ color: 'var(--erp-text-muted)' }}>Venda direta</dt><dd style={{ color: 'var(--erp-cyan)' }}>{currency(row.direct, 2)}</dd></div>
+                <div className="min-w-0"><dt style={{ color: 'var(--erp-text-muted)' }}>Fixos</dt><dd style={{ color: 'var(--erp-rose)' }}>{currency(row.fixed, 2)}</dd></div>
+                <div className="min-w-0"><dt style={{ color: 'var(--erp-text-muted)' }}>Recorrentes</dt><dd style={{ color: 'var(--erp-amber)' }}>{currency(row.recurring, 2)}</dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead>
               <tr style={{ borderBottom: '1px solid var(--erp-border)' }}>

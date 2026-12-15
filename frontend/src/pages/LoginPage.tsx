@@ -163,7 +163,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword((atual) => !atual)}
                   aria-label={showPassword ? 'Esconder a senha' : 'Mostrar a senha'}
-                  className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl transition-colors hover:bg-white/10"
+                  className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl transition-colors hover:bg-white/10 sm:right-2 sm:h-9 sm:w-9"
                   style={{ color: 'rgba(226,219,246,0.6)' }}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}

@@ -4,9 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#2b165c" />
+    <meta name="description" content="ERP da 4Core: comercial, financeiro e marketing." />
     <title>ERP 4Core</title>
-    <link rel="icon" type="image/png" href="/Logo%20com%20Tipografia%204Core%20-%20Principal%20Transparente.png" />
-    <link rel="apple-touch-icon" href="/Logo%20com%20Tipografia%204Core%20-%20Principal%20Transparente.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/icons/favicon-64.png" sizes="64x64" />
+    <!-- iPhone: o Safari nao le os icones do manifesto. Este e o da Tela de
+         Inicio, com fundo cheio, porque o iOS pinta de preto o que e
+         transparente e arredonda os cantos sozinho. -->
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" sizes="180x180" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="4Core" />
+    <!-- `default`: barra de status clara com texto escuro, igual ao topo do
+         app. `black-translucent` poria o relogio do iPhone por cima do
+         cabecalho. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- O link do manifesto entra no build, injetado pelo vite-plugin-pwa. -->
     <!-- A Inter e carregada como pacote em src/main.tsx, nao por CDN: a tipografia
          do sistema nao deve depender de rede de terceiro no primeiro paint.
          A Silkscreen saiu junto com o tema pixel art da esteira. -->

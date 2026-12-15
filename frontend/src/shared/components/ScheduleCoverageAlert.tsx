@@ -89,7 +89,7 @@ export default function ScheduleCoverageAlert({ coverage }:{ coverage?:Coverage|
           </p>}
         </div>
       </div>
-      <Link to="/marketing/calendario" className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl px-3 text-xs font-semibold" style={{color:style.text,background:'var(--erp-surface)',border:`1px solid ${style.border}`}}>
+      <Link to="/marketing/calendario" className="flex min-h-tap shrink-0 sm:min-h-10 items-center gap-1 rounded-xl px-3 text-xs font-semibold" style={{color:style.text,background:'var(--erp-surface)',border:`1px solid ${style.border}`}}>
         {/* Aqui o nivel nunca e ok: esse caso ja retornou como uma linha acima. */}
         Agendar agora<ChevronRight size={14}/>
       </Link>

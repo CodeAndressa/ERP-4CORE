@@ -39,10 +39,12 @@ const variants: Record<Variant, string> = {
 };
 
 // A altura mínima sai do token de alvo de toque, para o botão nunca ficar abaixo
-// do mínimo tocável sem que alguém precise lembrar disso em cada tela.
+// do mínimo tocável sem que alguém precise lembrar disso em cada tela. `xs` e
+// `sm` também: no celular ficam com 44px e só encolhem do `sm` para cima. Antes
+// o `min-h-8`/`min-h-9` deles vencia a regra global de 44px do styles.css.
 const sizes: Record<Size, string> = {
-  xs: 'min-h-8 px-2.5 py-1.5 text-xs',
-  sm: 'min-h-9 px-3.5 py-2 text-sm',
+  xs: 'min-h-tap px-2.5 py-1.5 text-xs sm:min-h-8',
+  sm: 'min-h-tap px-3.5 py-2 text-sm sm:min-h-9',
   md: 'min-h-tap px-[18px] py-2.5 text-sm',
   lg: 'min-h-tap px-5 py-3 text-base',
 };

@@ -262,7 +262,7 @@ export function NotificationsMenu() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white transition-colors hover:bg-violet-50 sm:h-8 sm:w-8"
+        className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white transition-colors hover:bg-violet-50 sm:h-8 sm:w-8"
         style={{ color: open ? 'var(--erp-violet)' : 'var(--erp-text-muted)', border: '1px solid var(--erp-border)' }}
         aria-label="Notificacoes"
         aria-expanded={open}
@@ -291,10 +291,10 @@ export function NotificationsMenu() {
                 <p className="text-xs" style={{ color: 'var(--erp-text-muted)' }}>{loading ? 'Atualizando prioridades...' : `${badgeCount} prioridade${badgeCount === 1 ? '' : 's'} agora`}</p>
               </div>
               <div className="flex items-center gap-1">
-                <button type="button" onClick={() => void load()} className="flex h-9 w-9 items-center justify-center rounded-full" style={{ color: 'var(--erp-text-muted)' }} aria-label="Atualizar notificacoes">
+                <button type="button" onClick={() => void load()} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ color: 'var(--erp-text-muted)' }} aria-label="Atualizar notificacoes">
                   <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                 </button>
-                <button type="button" onClick={() => setOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full sm:hidden" style={{ color: 'var(--erp-text-muted)' }} aria-label="Fechar notificacoes">
+                <button type="button" onClick={() => setOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full sm:hidden" style={{ color: 'var(--erp-text-muted)' }} aria-label="Fechar notificacoes">
                   <X size={15} />
                 </button>
               </div>

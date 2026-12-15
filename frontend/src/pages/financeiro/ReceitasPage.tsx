@@ -199,7 +199,45 @@ export default function ReceitasPage() {
             <p className="text-sm font-semibold" style={{ color: 'var(--erp-text)' }}>Vendas diretas manuais</p>
             <p className="mt-1 text-xs" style={{ color: 'var(--erp-text-muted)' }}>Parcelas de reposição de caixa que entram na Visão Geral.</p>
           </div>
-          <div className="overflow-x-auto">
+          {/* No celular, uma linha por venda em vez da tabela de oito colunas. */}
+          <ul className="divide-y md:hidden" style={{ borderColor: 'var(--erp-border)' }}>
+            {loading && [1, 2, 3].map((i) => <li key={i} className="p-3"><div className="h-14 animate-pulse rounded-xl" style={{ background: 'var(--erp-surface-2)' }} /></li>)}
+            {!loading && directSaleGroups.map((group) => {
+              const isExpanded = expandedGroups.includes(group.key);
+              const canExpand = group.installments.length > 1;
+              return (
+                <li key={group.key} className="px-3 py-3" style={{ borderColor: 'var(--erp-border)' }}>
+                  <div className="flex items-start gap-2">
+                    <button type="button" onClick={() => canExpand && toggleGroup(group.key)} aria-expanded={canExpand ? isExpanded : undefined} className="min-w-0 flex-1 text-left">
+                      <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--erp-text)' }}>
+                        {canExpand && <ChevronDown size={15} className="shrink-0 transition-transform" style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }} />}
+                        <span className="truncate">{group.item.customer}</span>
+                      </span>
+                      <span className="mt-0.5 block text-xs" style={{ color: 'var(--erp-text-muted)' }}>{group.item.description}</span>
+                      <span className="mt-1 block text-xs tabular-nums" style={{ color: 'var(--erp-text-muted)' }}>
+                        {group.totalInstallments}x de <strong style={{ color: 'var(--erp-emerald)' }}>{currency(group.item.value, 2)}</strong> · contrato {currency(group.contractTotal, 2)}
+                      </span>
+                    </button>
+                    <button type="button" onClick={() => removeDirectSale(group.item)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ border: '1px solid var(--erp-border)', color: 'var(--erp-rose)', background: '#fff' }} aria-label="Remover venda direta">
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                  {isExpanded && (
+                    <ul className="mt-2 space-y-1 rounded-xl p-2" style={{ background: 'var(--erp-surface-2)' }}>
+                      {group.installments.map((item) => (
+                        <li key={item.id} className="flex justify-between gap-3 text-xs tabular-nums" style={{ color: 'var(--erp-text-muted)' }}>
+                          <span>{formatDate(item.date)} · {item.month}</span>
+                          <span className="font-semibold" style={{ color: 'var(--erp-emerald)' }}>{currency(item.value, 2)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+            {!loading && directSaleGroups.length === 0 && <li className="py-10 text-center text-sm" style={{ color: 'var(--erp-text-muted)' }}>Nenhuma venda direta cadastrada no período</li>}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--erp-border)' }}>
@@ -287,7 +325,21 @@ export default function ReceitasPage() {
 
       <Card padding="sm">
         <CardHeader title="Pagamentos recebidos" subtitle="ASAAS" />
-        <div className="overflow-x-auto">
+        <ul className="divide-y md:hidden" style={{ borderColor: 'var(--erp-border)' }}>
+          {loading && [1, 2, 3].map((i) => <li key={i} className="p-3"><div className="h-12 animate-pulse rounded-xl" style={{ background: 'var(--erp-surface-2)' }} /></li>)}
+          {!loading && received.map((p) => (
+            <li key={p.id} className="px-3 py-3" style={{ borderColor: 'var(--erp-border)' }}>
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 truncate font-medium" style={{ color: 'var(--erp-text)' }}>{p.customer ?? '-'}</span>
+                <span className="shrink-0 font-semibold tabular-nums" style={{ color: 'var(--erp-emerald)' }}>{currency(p.value, 2)}</span>
+              </div>
+              {p.description && <p className="mt-0.5 text-xs" style={{ color: 'var(--erp-text-muted)' }}>{p.description}</p>}
+              <p className="mt-1 flex items-center gap-1 text-xs" style={{ color: 'var(--erp-text-muted)' }}><Calendar size={11} />{formatDate(p.due_date)}{p.payment_method ? ` · ${p.payment_method}` : ''}</p>
+            </li>
+          ))}
+          {!loading && received.length === 0 && <li className="py-10 text-center text-sm" style={{ color: 'var(--erp-text-muted)' }}>Nenhum pagamento recebido no período</li>}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead>
               <tr style={{ borderBottom: '1px solid var(--erp-border)' }}>

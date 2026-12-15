@@ -7,6 +7,8 @@ const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ClientsPage = lazy(() => import('./pages/ClientsPage'));
 const LeadsPageNew = lazy(() => import('./pages/LeadsPageNew'));
 const ProposalsPage = lazy(() => import('./pages/ProposalsPage'));
+const OrcamentoPage = lazy(() => import('./pages/comercial/OrcamentoPage'));
+const ContratoPage = lazy(() => import('./pages/comercial/ContratoPage'));
 const KnowledgePage = lazy(() => import('./pages/KnowledgePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const SiteMetricsPage = lazy(() => import('./pages/SiteMetricsPage'));
@@ -81,6 +83,8 @@ function App() {
             <Route path="funil" element={<FunilPage />} />
             <Route path="prospeccao" element={<ProspectingPage />} />
             <Route path="propostas" element={<ProposalsPage />} />
+            <Route path="orcamento" element={<OrcamentoPage />} />
+            <Route path="propostas/:id/contrato" element={<ContratoPage />} />
             <Route path="contratos" element={<ContractsPage />} />
             <Route path="agenda" element={<AgendaPage />} />
             <Route path="followup" element={<FollowupPage />} />

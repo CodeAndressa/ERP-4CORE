@@ -37,6 +37,8 @@ PROPOSAL_COLUMNS = {
     'status': "VARCHAR(30) NOT NULL DEFAULT 'elaboracao'",
     'next_action': 'VARCHAR(255)',
     'notes': 'TEXT',
+    'quote': 'TEXT',
+    'client_logo': 'TEXT',
     'created_at': 'TIMESTAMPTZ DEFAULT NOW()',
     'updated_at': 'TIMESTAMPTZ DEFAULT NOW()',
 }

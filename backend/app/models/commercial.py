@@ -41,5 +41,9 @@ class Proposal(Base):
     status = Column(String(30), nullable=False, default="elaboracao")
     next_action = Column(String(255))
     notes = Column(Text)
+    # orçamento da calculadora (JSON): itens, totais e versão da tabela de preços
+    quote = Column(Text)
+    # logo do cliente para a capa da proposta (PNG em data URL, já tratado no backend)
+    client_logo = Column(Text)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

@@ -1,6 +1,8 @@
 import type { FormEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle, Clock, DollarSign, FileText, Plus, Save, Search, X } from 'lucide-react';
+import { Calculator, CheckCircle, Clock, DollarSign, Download, FileSignature, FileText, Pencil, Plus, Save, Search, X } from 'lucide-react';
+import { downloadProposalPdf } from './comercial/documentos';
+import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { Card } from '../shared/components/ui/Card';
 import { MetricCard } from '../shared/components/layout/MetricCard';
@@ -16,6 +18,8 @@ interface Proposal {
   status: ProposalStatus;
   next_action?: string | null;
   lead_id?: number | null;
+  has_quote?: boolean;
+  options_count?: number;
 }
 
 interface LeadOption {
@@ -83,6 +87,8 @@ function normalizeProposal(item: Record<string, unknown>): Proposal {
     status: ((item.status as string) || 'elaboracao') as ProposalStatus,
     next_action: (item.next_action as string) ?? null,
     lead_id: item.lead_id ? Number(item.lead_id) : null,
+    has_quote: Boolean((item.quote as { lines?: unknown[] } | null)?.lines?.length),
+    options_count: ((item.quote as { options?: unknown[] } | null)?.options?.length ?? 0),
   };
 }
 
@@ -179,10 +185,15 @@ export default function ProposalsPage() {
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--erp-text)' }}>Propostas</h1>
         </div>
-        <button onClick={() => setShowForm((value) => !value)} className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium sm:w-auto" style={{ background: showForm ? 'var(--erp-surface)' : 'var(--erp-violet)', color: showForm ? 'var(--erp-text)' : '#fff', border: '1px solid var(--erp-border)' }}>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <Link to="/comercial/orcamento" className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium sm:w-auto" style={{ background: 'var(--erp-violet)', color: '#fff' }}>
+          <Calculator size={14} /> Novo orçamento
+        </Link>
+        <button onClick={() => setShowForm((value) => !value)} className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium sm:w-auto" style={{ background: 'var(--erp-surface)', color: 'var(--erp-text)', border: '1px solid var(--erp-border)' }}>
           {showForm ? <X size={14} /> : <Plus size={14} />}
-          {showForm ? 'Cancelar' : 'Nova proposta'}
+          {showForm ? 'Cancelar' : 'Proposta manual'}
         </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -240,8 +251,8 @@ export default function ProposalsPage() {
         {loading ? <div className="space-y-2 p-4">{[1, 2, 3, 4].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl" style={{ background: 'var(--erp-surface-2)' }} />)}</div> : filtered.length === 0 ? <div className="py-14 text-center text-sm" style={{ color: 'var(--erp-text-muted)' }}>Nenhuma proposta cadastrada.</div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr style={{ borderBottom: '1px solid var(--erp-border)' }}>{['Proposta', 'Cliente', 'Valor', 'Status', 'Próxima ação'].map((header) => <th key={header} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--erp-text-muted)' }}>{header}</th>)}</tr></thead>
-              <tbody>{filtered.map((proposal, index) => <tr key={proposal.id} style={{ borderBottom: index < filtered.length - 1 ? '1px solid var(--erp-border)' : undefined }} onMouseEnter={(event) => { event.currentTarget.style.background = 'var(--erp-surface-2)'; }} onMouseLeave={(event) => { event.currentTarget.style.background = 'transparent'; }}><td className="px-4 py-3"><div className="flex items-center gap-2"><FileText size={12} style={{ color: 'var(--erp-text-dim)' }} /><span className="font-mono text-xs" style={{ color: 'var(--erp-text-muted)' }}>#{proposal.code}</span></div></td><td className="px-4 py-3 font-medium" style={{ color: 'var(--erp-text)' }}>{proposal.client}</td><td className="px-4 py-3 font-semibold tabular-nums" style={{ color: 'var(--erp-violet-light)' }}>{money(proposal.value_total)}</td><td className="px-4 py-3"><div className="flex items-center gap-2"><Badge tone={STATUS_TONE[proposal.status]} dot>{STATUS_LABELS[proposal.status]}</Badge><select value={proposal.status} onChange={(event) => void patchProposal(proposal.id, { status: event.target.value as ProposalStatus })} className="rounded-lg px-2 py-1 text-xs outline-none" style={{ background: 'var(--erp-surface-2)', border: '1px solid var(--erp-border)', color: 'var(--erp-text)' }}>{Object.entries(STATUS_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></div></td><td className="px-4 py-3"><select value={proposal.next_action ?? ''} onChange={(event) => void patchProposal(proposal.id, { next_action: event.target.value })} className="w-full min-w-[220px] rounded-lg px-2 py-1 text-xs outline-none" style={{ background: 'var(--erp-surface-2)', border: '1px solid var(--erp-border)', color: 'var(--erp-text)' }}><option value="">Definir próxima ação</option>{PROPOSAL_ACTIONS.map((action) => <option key={action} value={action}>{action}</option>)}</select></td></tr>)}</tbody>
+              <thead><tr style={{ borderBottom: '1px solid var(--erp-border)' }}>{['Proposta', 'Cliente', 'Valor', 'Status', 'Próxima ação', 'Documentos'].map((header) => <th key={header} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--erp-text-muted)' }}>{header}</th>)}</tr></thead>
+              <tbody>{filtered.map((proposal, index) => <tr key={proposal.id} style={{ borderBottom: index < filtered.length - 1 ? '1px solid var(--erp-border)' : undefined }} onMouseEnter={(event) => { event.currentTarget.style.background = 'var(--erp-surface-2)'; }} onMouseLeave={(event) => { event.currentTarget.style.background = 'transparent'; }}><td className="px-4 py-3"><div className="flex items-center gap-2"><FileText size={12} style={{ color: 'var(--erp-text-dim)' }} /><span className="font-mono text-xs" style={{ color: 'var(--erp-text-muted)' }}>#{proposal.code}</span></div></td><td className="px-4 py-3 font-medium" style={{ color: 'var(--erp-text)' }}>{proposal.client}</td><td className="px-4 py-3 font-semibold tabular-nums" style={{ color: 'var(--erp-violet-light)' }}>{money(proposal.value_total)}</td><td className="px-4 py-3"><div className="flex items-center gap-2"><Badge tone={STATUS_TONE[proposal.status]} dot>{STATUS_LABELS[proposal.status]}</Badge><select value={proposal.status} onChange={(event) => void patchProposal(proposal.id, { status: event.target.value as ProposalStatus })} className="rounded-lg px-2 py-1 text-xs outline-none" style={{ background: 'var(--erp-surface-2)', border: '1px solid var(--erp-border)', color: 'var(--erp-text)' }}>{Object.entries(STATUS_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></div></td><td className="px-4 py-3"><select value={proposal.next_action ?? ''} onChange={(event) => void patchProposal(proposal.id, { next_action: event.target.value })} className="w-full min-w-[220px] rounded-lg px-2 py-1 text-xs outline-none" style={{ background: 'var(--erp-surface-2)', border: '1px solid var(--erp-border)', color: 'var(--erp-text)' }}><option value="">Definir próxima ação</option>{PROPOSAL_ACTIONS.map((action) => <option key={action} value={action}>{action}</option>)}</select></td><td className="px-4 py-3">{proposal.has_quote ? <div className="flex items-center gap-1"><button type="button" title="Baixar proposta (PDF)" aria-label="Baixar proposta em PDF" onClick={() => void downloadProposalPdf(proposal.id, proposal.client, proposal.code)} className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: 'var(--erp-surface-2)', border: '1px solid var(--erp-border)', color: 'var(--erp-text)' }}><Download size={14} /></button><Link to={`/comercial/propostas/${proposal.id}/contrato`} title="Gerar contrato" aria-label="Gerar contrato" className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: 'var(--erp-surface-2)', border: '1px solid var(--erp-border)', color: 'var(--erp-text)' }}><FileSignature size={14} /></Link><Link to={`/comercial/orcamento?proposta=${proposal.id}`} title="Editar orçamento" aria-label="Editar orçamento" className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: 'var(--erp-surface-2)', border: '1px solid var(--erp-border)', color: 'var(--erp-text)' }}><Pencil size={14} /></Link>{(proposal.options_count ?? 0) > 1 && <span className="ml-1 text-xs" style={{ color: 'var(--erp-text-muted)' }}>{proposal.options_count} opções</span>}</div> : <Link to={`/comercial/orcamento?proposta=${proposal.id}`} className="text-xs underline" style={{ color: 'var(--erp-violet-light)' }}>Montar orçamento</Link>}</td></tr>)}</tbody>
             </table>
           </div>
         )}

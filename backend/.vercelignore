@@ -1,0 +1,19 @@
+# O que NÃO vai para a Vercel no `vercel --prod`.
+# Sem este arquivo a CLI só ignora .venv/node_modules/__pycache__ e mandaria
+# o banco local, tokens e logs junto com o código.
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+scripts/
+*.db
+*.sqlite3
+.env
+.env.*
+!.env.example
+.meta_tokens.json
+*.log
+uploads/
+.impeccable/
